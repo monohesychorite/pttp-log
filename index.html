@@ -39,7 +39,7 @@ nav button[aria-selected=true]{color:var(--bg);border-color:var(--red)}
 <header><div class="wrap">
 <h1>Power to the People</h1>
 <div class="sub" id="dateLine">Trap bar deadlift · Overhead press · accessories</div>
-<nav role="tablist"><button data-v="today" aria-selected="true">Today</button><button data-v="history" aria-selected="false">History</button><button data-v="settings" aria-selected="false">Settings</button></nav>
+<nav role="tablist"><button data-v="today" aria-selected="true">Today</button><button data-v="history" aria-selected="false">History</button><button data-v="progress" aria-selected="false">Progress</button><button data-v="settings" aria-selected="false">Settings</button></nav>
 </div></header>
 <div class="wrap"><p id="sync">Loading your log…</p></div>
 
@@ -79,6 +79,31 @@ nav button[aria-selected=true]{color:var(--bg);border-color:var(--red)}
 .empty{color:var(--mute);text-align:center;padding:40px 10px}
 </style>
 <main class="wrap" id="v-history" hidden></main>
+<style>
+.chips{display:flex;gap:6px;overflow-x:auto;padding:12px 0 4px;scrollbar-width:none}
+.chips button{flex:none;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:15px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chips.sm button{min-height:34px;font-size:14px;padding:0 12px}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.tile .k{font-size:13px;color:var(--mute)}.tile .v{font:700 30px/1.1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}.tile .v small{font:500 14px Barlow,sans-serif;color:var(--mute)}
+.tile .n{font-size:13px;color:var(--mute)}
+.pcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 12px 8px;margin:12px 0}
+.pcard h2{font-size:21px;margin:0}.pcard .sub{font-size:13px;color:var(--mute);margin:0 0 6px}
+.fig{position:relative;height:220px;touch-action:pan-y}.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.fig .ax text{fill:var(--mute);font:12px Barlow,sans-serif}.fig .gr{stroke:var(--line);stroke-width:1}.fig .ln{stroke:var(--red);fill:none;stroke-width:2;stroke-linejoin:round}
+.fig .pt{fill:var(--red);stroke:var(--card);stroke-width:2}.fig .br{fill:var(--red)}.fig .hi{fill:var(--ink)}.fig .cx{stroke:var(--mute);stroke-dasharray:3 3}
+.fig .none{fill:var(--mute);font:14px Barlow,sans-serif}
+.tip{position:absolute;top:0;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:8px;padding:6px 9px;font-size:13px;line-height:1.35;white-space:nowrap;transform:translateX(-50%)}
+.dow{display:grid;grid-template-columns:44px minmax(0,1fr) 64px;align-items:center;gap:8px;padding:5px 0;font-size:14px}
+.dow .bar{height:14px;background:var(--bg);border-radius:4px;overflow:hidden}.dow .bar i{display:block;height:100%;background:var(--red);border-radius:0 4px 4px 0}
+.dow span:last-child{text-align:right;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.prs{list-style:none;margin:0;padding:0}.prs li{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:15px}.prs li span:first-child{color:var(--mute);white-space:nowrap}
+.fn{font-size:13px;color:var(--mute);margin:4px 0 20px}
+.pr{display:inline-block;background:var(--red);color:#fff;border-radius:6px;padding:0 6px;font-size:12px;font-weight:600;margin:2px 4px 0 0}
+.sess .meta{font-size:13px;color:var(--mute);margin-top:4px}
+</style>
+<main class="wrap" id="v-progress" hidden></main>
 
 <style>
 .set{background:var(--card);border:1px solid var(--line);border-radius:14px;margin:14px 0;padding:6px 14px}
@@ -130,6 +155,7 @@ function fresh(){
   return {k:x.k,sets:Array.from({length:x.sets},(_,i)=>({w:x.type==='wt'?(L&&L.sets[i]?L.sets[i].w:x.w):0,r:L&&L.sets[i]?L.sets[i].r:x.reps,done:false}))}})};
 }
 const saveDraft=()=>ls.set('pttp.draft',draft);
+function lastBw(){const s=sessions.find(x=>x.bw>0);return s?'Optional · last: '+s.bw+' lb ('+fmtDate(s.date).replace(/, \d{4}$/,'')+')':'Optional · log it to chart it on Progress'}
 
 function renderToday(){
  if(!draft||draft.date!==today()&&!draft.ex.some(e=>e.sets.some(s=>s.done)))draft=fresh();
@@ -140,7 +166,7 @@ function renderToday(){
   h+=e.sets.map((s,j)=>'<div class="row" data-j="'+j+'"><span class="lab">'+(x.type==='main'?(j?'Back-off':'Top set'):'Set '+(j+1))+'</span><span class="what">'+
    (x.type==='main'?'<span class="w">'+esc(s.w)+'</span><span class="x">lb ×</span>':x.type==='wt'?'<input class="wt" data-a="w" inputmode="decimal" value="'+esc(s.w)+'" aria-label="Weight"><span class="x">lb ×</span>':'')+
    '<input data-a="r" inputmode="numeric" value="'+esc(s.r)+'" aria-label="Reps"><span class="x">reps</span></span><button class="chk" data-a="chk" aria-pressed="'+s.done+'" aria-label="Mark set done">✓</button></div>').join('');
-  return h+'</section>'}).join('')+'<button class="finish" id="fin">Finish & save workout</button><p class="note">Tap ✓ after each set to log it and start the rest timer.</p>';
+  return h+'</section>'}).join('')+'<section class="card"><h2>Body weight</h2><div class="last">'+esc(lastBw())+'</div><div class="step"><input class="num" id="bw" inputmode="decimal" placeholder="—" value="'+esc(draft.bw||'')+'" aria-label="Body weight in pounds"><span class="u">lb</span></div></section><button class="finish" id="fin">Finish & save workout</button><p class="note">Tap ✓ after each set to log it and start the rest timer.</p>';
 }
 $('#v-today').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;
  if(b.id==='fin')return finish();
@@ -150,28 +176,29 @@ $('#v-today').addEventListener('click',ev=>{const b=ev.target.closest('button');
   if(s.done){const nx=j<e.sets.length-1?x.n+' set '+(j+2):(EX[EX.indexOf(x)+1]||{n:'Finish'}).n;startTimer(S['rest_'+e.k],'Rest · next: '+nx)}}
 });
 function setTop(e,v){v=Math.max(0,+v||0);e.top=v;e.sets[0].w=v;e.sets[1].w=backoff(v);saveDraft();renderToday()}
-$('#v-today').addEventListener('change',ev=>{const t=ev.target,c=t.closest('.card');if(!c)return;const e=draft.ex[+c.dataset.i];
+$('#v-today').addEventListener('change',ev=>{const t=ev.target;if(t.id==='bw'){const v=parseFloat(t.value);draft.bw=v>0?v:null;saveDraft();return}const c=t.closest('.card');if(!c||c.dataset.i==null)return;const e=draft.ex[+c.dataset.i];
  if(t.dataset.a==='top')return setTop(e,parseFloat(t.value));
  const s=e.sets[+t.closest('.row').dataset.j];s[t.dataset.a]=Math.max(0,parseFloat(t.value)||0);saveDraft()});
 
 async function finish(){
  const done=draft.ex.some(e=>e.sets.some(s=>s.done));const btn=$('#fin');
  if(!done){btn.textContent='Check off at least one set first';setTimeout(()=>btn.textContent='Finish & save workout',2200);return}
- const s={id:'s'+Date.now(),date:draft.date,ts:Date.now(),ex:draft.ex.map(e=>({k:e.k,sets:e.sets.map(t=>({w:t.w,r:t.r,done:t.done}))}))};
+ const s={id:'s'+Date.now(),date:draft.date,ts:Date.now(),bw:draft.bw||null,ex:draft.ex.map(e=>({k:e.k,sets:e.sets.map(t=>({w:t.w,r:t.r,done:t.done}))}))};
  sessions=[s,...sessions.filter(x=>x.id!==s.id)].sort((a,b)=>b.ts-a.ts);ls.set('pttp.sessions',sessions);
  if(col){try{await col.doc(s.id).set(s)}catch(e){$('#sync').textContent='Saved on this device; cloud save failed.'}}
- draft=null;ls.set('pttp.draft',null);stopTimer();renderToday();renderHistory();show('history');
+ draft=null;ls.set('pttp.draft',null);stopTimer();renderToday();renderHistory();renderProgress();show('history');
 }
 
+function histMeta(s){const st=stats(s),p=(analyze().prs[s.id])||[];return '<div class="meta">'+(st.vol?'Volume '+fmtN(st.vol)+' lb':'')+(s.bw?(st.vol?' · ':'')+'Body weight '+esc(s.bw)+' lb':'')+'</div>'+(p.length?'<div>'+p.map(t=>'<span class="pr">PR</span>'+esc(t)).join('<br>')+'</div>':'')}
 function renderHistory(){
  const v=$('#v-history');if(!sessions.length){v.innerHTML='<p class="empty">No workouts saved yet. Finish one on the Today tab and it shows up here.</p>';return}
- v.innerHTML=sessions.map(s=>'<article class="sess" data-id="'+esc(s.id)+'"><div class="top"><span class="d">'+esc(fmtDate(s.date))+'</span><button class="del">Delete</button></div><ul>'+
-  s.ex.filter(e=>e.sets.some(t=>t.done)).map(e=>'<li><span>'+esc(EX.find(x=>x.k===e.k).n)+'</span><span>'+e.sets.filter(t=>t.done).map(t=>esc((t.w?t.w+'×':'')+t.r)).join(' · ')+'</span></li>').join('')+'</ul></article>').join('');
+ v.innerHTML=sessions.map(s=>'<article class="sess" data-id="'+esc(s.id)+'"><div class="top"><span class="d">'+esc(fmtDate(s.date))+'</span><button class="del">Delete</button></div>'+histMeta(s)+'<ul>'+
+  s.ex.filter(e=>e.sets.some(t=>t.done)).map(e=>'<li><span>'+esc(EX.find(x=>x.k===e.k).n)+'</span><span>'+e.sets.filter(t=>t.done).map(t=>esc((t.w?fw(t.w)+'×':'')+t.r)).join(' · ')+'</span></li>').join('')+'</ul></article>').join('');
 }
 $('#v-history').addEventListener('click',async ev=>{const b=ev.target.closest('.del');if(!b)return;
  if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Tap again to delete';setTimeout(()=>{b.classList.remove('arm');b.textContent='Delete'},3000);return}
  const id=b.closest('.sess').dataset.id;sessions=sessions.filter(s=>s.id!==id);ls.set('pttp.sessions',sessions);
- if(col){try{await col.doc(id).delete()}catch(e){}}renderHistory();if(!draft||!draft.ex.some(e=>e.sets.some(s=>s.done))){draft=null;renderToday()}});
+ if(col){try{await col.doc(id).delete()}catch(e){}}renderHistory();renderProgress();if(!draft||!draft.ex.some(e=>e.sets.some(s=>s.done))){draft=null;renderToday()}});
 
 const FIELDS=[['Working weights (first workout only)'],['tbdl','Trap bar deadlift start (lb)'],['ohp','Overhead press start (lb)'],
  ['Back-off set'],['pct','Back-off % of top set'],['round','Round up to nearest (lb)'],
@@ -189,7 +216,7 @@ $('#v-settings').addEventListener('change',async ev=>{if(ev.target.id!=='imp')re
   sessions=[...sessions,...add].sort((a,b)=>b.ts-a.ts);ls.set('pttp.sessions',sessions);
   if(d.settings){S=Object.assign({},DEF,d.settings);ls.set('pttp.settings',S)}
   if(col)for(const s of add)col.doc(s.id).set(s).catch(()=>{});
-  draft=null;renderToday();renderHistory();renderSettings();$('#bkMsg').textContent='Restored '+add.length+' workout'+(add.length===1?'':'s')+'.'}
+  draft=null;renderToday();renderHistory();renderProgress();renderSettings();$('#bkMsg').textContent='Restored '+add.length+' workout'+(add.length===1?'':'s')+'.'}
  catch(e){$('#bkMsg').textContent='That file isn\'t a backup from this app.'}});
 $('#v-settings').addEventListener('change',ev=>{const k=ev.target.dataset.k;if(!k)return;const v=parseFloat(ev.target.value);if(!(v>=0))return;S[k]=v;saveSettings()});
 $('#v-settings').addEventListener('click',ev=>{if(ev.target.id==='reset'){S=Object.assign({},DEF);saveSettings();renderSettings()}});
@@ -197,7 +224,7 @@ async function saveSettings(){ls.set('pttp.settings',S);
  if(draft&&!draft.ex.some(e=>e.sets.some(s=>s.done))){for(const e of draft.ex)if(e.top!=null&&!last(e.k)){e.top=S[e.k];e.sets[0].w=e.top}for(const e of draft.ex)if(e.top!=null)e.sets[1].w=backoff(e.top);saveDraft()}
  renderToday();if(col){try{await col.doc('settings').set({settings:S})}catch(e){}}}
 
-function show(v){for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-selected',b.dataset.v===v);for(const n of ['today','history','settings'])$('#v-'+n).hidden=n!==v;window.scrollTo(0,0)}
+function show(v){for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-selected',b.dataset.v===v);for(const n of ['today','history','progress','settings'])$('#v-'+n).hidden=n!==v;if(v==='progress')renderProgress();window.scrollTo(0,0)}
 document.querySelector('nav').addEventListener('click',ev=>{const b=ev.target.closest('button');if(b)show(b.dataset.v)});
 
 // rest timer
@@ -213,7 +240,105 @@ $('#tAdd').addEventListener('click',()=>{endAt=Math.max(endAt,Date.now())+30000;
 $('#tSkip').addEventListener('click',stopTimer);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&tick)upd()});
 
-renderToday();renderHistory();renderSettings();
+// ---------- metrics ----------
+const e1rm=(w,r)=>r<=1?w:w*(1+r/30);
+const isW=k=>(EX.find(x=>x.k===k)||{}).type!=='bw';
+const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const pd=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const short=s=>pd(s).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+const wkKey=s=>{const d=pd(s);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const r0=v=>Math.round(v),fmtN=v=>r0(v).toLocaleString(),fw=v=>+(+v).toFixed(1);
+function stats(s){const o={vol:0,L:{}};for(const e of s.ex){if(!EX.find(x=>x.k===e.k))continue;const d=e.sets.filter(t=>t.done&&t.r>0);if(!d.length)continue;
+ const L={reps:0,top:0,e1:0,best:0,vol:0,sets:d.map(t=>(t.w?fw(t.w)+'×':'')+t.r).join(', ')};
+ for(const t of d){L.reps+=t.r;L.best=Math.max(L.best,t.r);if(t.w>0){L.vol+=t.w*t.r;L.top=Math.max(L.top,t.w);L.e1=Math.max(L.e1,e1rm(t.w,t.r))}}
+ L.val=isW(e.k)?L.e1:L.best;o.vol+=L.vol;o.L[e.k]=L}return o}
+function analyze(){const rows=sessions.slice().sort((a,b)=>a.ts-b.ts).map(s=>({s,st:stats(s)}));const best={},top={},prs={},list=[];let bv=null;
+ for(const {s,st} of rows){const p=[];
+  for(const x of EX){const L=st.L[x.k];if(!L)continue;
+   if(best[x.k]!=null&&L.val>best[x.k]+1e-9)p.push(x.type==='bw'?x.n+': '+L.best+' reps':x.n+': est. 1RM '+r0(L.e1));
+   if(x.type==='main'&&top[x.k]!=null&&L.top>top[x.k])p.push(x.n+': top set '+fw(L.top));
+   best[x.k]=Math.max(best[x.k]??-1,L.val);if(x.type==='main')top[x.k]=Math.max(top[x.k]??-1,L.top)}
+  if(st.vol>0){if(bv!=null&&st.vol>bv)p.push('Volume: '+fmtN(st.vol)+' lb');bv=Math.max(bv??0,st.vol)}
+  prs[s.id]=p;for(const t of p)list.push({date:s.date,t})}
+ return {rows,prs,list}}
+
+// ---------- charts ----------
+let ros=[];
+function nice(lo,hi){if(hi-lo<1e-9){lo-=5;hi+=5}const step0=(hi-lo)/3,m=10**Math.floor(Math.log10(step0)),st=[1,2,2.5,5,10].map(f=>f*m).find(f=>f>=step0);const a=Math.floor(lo/st)*st,t=[];for(let v=a;v<=hi+st*.999;v+=st)t.push(+v.toFixed(6));return t}
+function chart(fig,pts,bars,unit){fig.innerHTML='<svg role="img"></svg><div class="tip" hidden></div>';const s=fig.firstChild,tip=fig.lastChild;let geo=[];
+ s.setAttribute('aria-label',pts.length?pts.length+' points, latest '+pts[pts.length-1].lab:'No data');
+ const draw=()=>{const W=fig.clientWidth,H=fig.clientHeight;if(!W)return;
+  if(!pts.length){s.innerHTML='<text class="none" x="'+W/2+'" y="'+H/2+'" text-anchor="middle">No data in this range yet</text>';geo=[];return}
+  const ys=pts.map(p=>p.y);let lo=Math.min(...ys),hi=Math.max(...ys);if(bars)lo=0;else{const pad=(hi-lo)*.15||5;lo-=pad;hi+=pad}
+  const T=nice(lo,hi),y0=T[0],y1=T[T.length-1],L=44,R=10,Tp=10,B=24,pw=W-L-R,ph=H-Tp-B,Y=v=>Tp+ph-(v-y0)/(y1-y0)*ph;
+  const n=pts.length,band=pw/n,X=bars?(i=>L+band*(i+.5)):(n===1?(()=>L+pw/2):(i=>{const a=pts[0].t,b=pts[n-1].t;return L+(b>a?(pts[i].t-a)/(b-a):.5)*pw}));
+  let h='<g class="ax">'+T.map(v=>'<line class="gr" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v)+'" y2="'+Y(v)+'"/><text x="'+(L-6)+'" y="'+(Y(v)+4)+'" text-anchor="end">'+esc(fmtN(v))+'</text>').join('');
+  const lab=[0];if(n>1)lab.push(n-1);if(n>4&&W>480)lab.push(Math.floor((n-1)/2));
+  for(const i of lab){const x=X(i),an=i===0&&n>1?'start':i===n-1&&n>1?'end':'middle';h+='<text x="'+x+'" y="'+(H-6)+'" text-anchor="'+an+'">'+esc(pts[i].xl)+'</text>'}
+  h+='</g><line class="cx" id="cx" y1="'+Tp+'" y2="'+(Tp+ph)+'" x1="0" x2="0" visibility="hidden"/>';
+  geo=pts.map((p,i)=>({x:X(i),y:Y(p.y)}));
+  if(bars){const bw=Math.max(3,Math.min(28,band*.7));h+=geo.map((g,i)=>{const x=g.x-bw/2,yb=Y(Math.max(y0,0)),hh=Math.max(0,yb-g.y),r=Math.min(4,hh,bw/2);return '<path class="br" data-i="'+i+'" d="M'+x+','+yb+'V'+(g.y+r)+'Q'+x+','+g.y+' '+(x+r)+','+g.y+'H'+(x+bw-r)+'Q'+(x+bw)+','+g.y+' '+(x+bw)+','+(g.y+r)+'V'+yb+'Z"/>'}).join('')}
+  else{if(n>1)h+='<path class="ln" d="'+geo.map((g,i)=>(i?'L':'M')+g.x.toFixed(1)+','+g.y.toFixed(1)).join('')+'"/>';h+=geo.map((g,i)=>'<circle class="pt" data-i="'+i+'" cx="'+g.x+'" cy="'+g.y+'" r="'+(n>40?3:4.5)+'"/>').join('')}
+  s.innerHTML=h};
+ const pick=ev=>{if(!geo.length)return;const r=fig.getBoundingClientRect(),x=ev.clientX-r.left;let bi=0;geo.forEach((g,i)=>{if(Math.abs(g.x-x)<Math.abs(geo[bi].x-x))bi=i});
+  const g=geo[bi],p=pts[bi];tip.hidden=false;tip.textContent='';const b=document.createElement('b');b.textContent=p.lab;tip.append(b,document.createElement('br'),p.sub);
+  const tw=tip.offsetWidth;tip.style.left=Math.min(Math.max(g.x,tw/2),r.width-tw/2)+'px';tip.style.top=Math.max(-8,g.y-tip.offsetHeight-12)+'px';
+  const c=s.querySelector('#cx');if(c){c.setAttribute('x1',g.x);c.setAttribute('x2',g.x);c.setAttribute('visibility','visible')}for(const m of s.querySelectorAll('[data-i]'))m.classList.toggle('hi',+m.dataset.i===bi)};
+ fig.addEventListener('pointerdown',pick);fig.addEventListener('pointermove',ev=>{if(ev.pointerType==='mouse'||ev.buttons)pick(ev)});
+ fig.addEventListener('pointerleave',ev=>{if(ev.pointerType==='mouse'){tip.hidden=true;draw()}});
+ const ro=new ResizeObserver(draw);ro.observe(fig);ros.push(ro)}
+
+// ---------- progress view ----------
+const P={k:'tbdl',range:'all'};
+const PK=[['tbdl','Deadlift'],['ohp','Press'],['chin','Chin-ups'],['fp','Face pulls'],['hlr','Leg raises'],['vol','Volume'],['bw','Body weight']];
+const RG=[['1m','1 month',31],['3m','3 months',92],['1y','1 year',366],['all','All',0]];
+function tile(k,v,u,n){return '<div class="tile"><div class="k">'+esc(k)+'</div><div class="v">'+esc(v)+(u?' <small>'+esc(u)+'</small>':'')+'</div>'+(n?'<div class="n">'+esc(n)+'</div>':'')+'</div>'}
+function renderProgress(){const v=$('#v-progress');for(const r of ros)r.disconnect();ros=[];
+ const A=analyze();
+ let h='<div class="chips" role="group" aria-label="Metric">'+PK.map(([k,n])=>'<button data-pk="'+k+'" aria-pressed="'+(P.k===k)+'">'+n+'</button>').join('')+'</div>'+
+  '<div class="chips sm" role="group" aria-label="Time range">'+RG.map(([k,n])=>'<button data-rg="'+k+'" aria-pressed="'+(P.range===k)+'">'+n+'</button>').join('')+'</div>';
+ if(!sessions.length){v.innerHTML=h+'<p class="empty">Your charts fill in as you save workouts.</p>';return}
+ const days=(RG.find(r=>r[0]===P.range)||[])[2],cut=days?new Date(Date.now()-days*864e5):null;
+ const rows=A.rows.filter(r=>!cut||pd(r.s.date)>=cut);const k=P.k,x=EX.find(z=>z.k===k);
+ let pts=[],unit='lb',title='',wk=null;
+ if(x){const R=rows.filter(r=>r.st.L[k]);
+  pts=R.map(r=>{const L=r.st.L[k];return {t:pd(r.s.date).getTime(),y:L.val,xl:short(r.s.date),lab:x.type==='bw'?L.best+' reps':'Est. 1RM '+r0(L.e1)+' lb',sub:fmtDate(r.s.date).replace(/, \d{4}$/,'')+' · '+L.sets,d:r.s.date}});
+  if(x.type==='bw'){unit='reps';title='Best set by workout'}else title='Estimated 1-rep max by workout';
+  if(R.length){const vals=R.map(r=>r.st.L[k]),last=vals[vals.length-1],allL=A.rows.filter(r=>r.st.L[k]),bI=allL.reduce((a,r,i)=>r.st.L[k].val>allL[a].st.L[k].val?i:a,0),bR=allL[bI];
+   h+='<div class="tiles">';
+   if(x.type==='bw')h+=tile('Latest best set',last.best,'reps',short(R[R.length-1].s.date))+tile('Best set ever',bR.st.L[k].best,'reps',short(bR.s.date))+tile('Latest total',last.reps,'reps')+tile('Workouts logged',R.length,'',P.range==='all'?'':'in this range');
+   else{const bestE=bR.st.L[k].e1,topMax=Math.max(...allL.map(r=>r.st.L[k].top));h+=tile('Latest est. 1RM',r0(last.e1),'lb',short(R[R.length-1].s.date))+tile('Best est. 1RM',r0(bestE),'lb',short(bR.s.date))+tile('Est. 5-rep max',r0(bestE/(1+5/30)),'lb','from best est. 1RM')+tile('Heaviest set',fw(topMax),'lb')}
+   h+='</div>'}
+  wk=R.map(r=>({d:r.s.date,v:r.st.L[k].val}))}
+ else if(k==='vol'){const R=rows.filter(r=>r.st.vol>0);title='Volume by workout';
+  pts=R.map(r=>({t:pd(r.s.date).getTime(),y:r.st.vol,xl:short(r.s.date),lab:fmtN(r.st.vol)+' lb',sub:fmtDate(r.s.date).replace(/, \d{4}$/,''),d:r.s.date}));
+  if(R.length){const vs=R.map(r=>r.st.vol),mx=Math.max(...vs);h+='<div class="tiles">'+tile('Latest',fmtN(vs[vs.length-1]),'lb',short(R[R.length-1].s.date))+tile('Best',fmtN(mx),'lb',short(R[vs.indexOf(mx)].s.date))+tile('Average',fmtN(vs.reduce((a,b)=>a+b,0)/vs.length),'lb per workout')+tile('Workouts',R.length,'')+'</div>'}
+  wk=R.map(r=>({d:r.s.date,v:r.st.vol}))}
+ else{const R=rows.filter(r=>r.s.bw>0);title='Body weight';
+  pts=R.map(r=>({t:pd(r.s.date).getTime(),y:r.s.bw,xl:short(r.s.date),lab:r.s.bw+' lb',sub:fmtDate(r.s.date).replace(/, \d{4}$/,''),d:r.s.date}));
+  if(R.length){const b=R.map(r=>r.s.bw),ch=b[b.length-1]-b[0];h+='<div class="tiles">'+tile('Latest',b[b.length-1],'lb',short(R[R.length-1].s.date))+tile('Change',(ch>0?'+':'')+(+ch.toFixed(1)),'lb','over this range')+tile('Lowest',Math.min(...b),'lb')+tile('Highest',Math.max(...b),'lb')+'</div>'}}
+ h+='<section class="pcard"><h2>'+esc(title)+'</h2><p class="sub">Tap the chart to read a point.</p><div class="fig" id="f1"></div></section>';
+ let weeks=[],dow='';
+ if(wk&&wk.length){const W={};for(const w of wk){const key=wkKey(w.d);(W[key]=W[key]||[]).push(w)}
+  weeks=Object.keys(W).sort().map(key=>{const a=W[key],b=a.reduce((m,w)=>w.v>m.v?w:m,a[0]);return {key,b,a}});
+  h+='<section class="pcard"><h2>Weekly best</h2><p class="sub">Best '+(k==='vol'?'workout volume':x&&x.type==='bw'?'set':'est. 1RM')+' each week (weeks start Monday).</p><div class="fig" id="f2"></div></section>';
+  const multi=weeks.filter(w=>w.a.length>1),acc={};
+  for(const w of multi)for(const d of w.a){const dd=pd(d.d).getDay();(acc[dd]=acc[dd]||[]).push(d.v/w.b.v*100)}
+  const order=[1,2,3,4,5,6,0].filter(d=>acc[d]);
+  dow='<section class="pcard"><h2>Strongest day of the week</h2><p class="sub">Average % of that week\'s best, from weeks with 2+ workouts.</p>'+
+   (order.length?order.map(d=>{const a=acc[d],m=a.reduce((x,y)=>x+y,0)/a.length;return '<div class="dow"><span>'+DOW[d]+'</span><span class="bar"><i style="width:'+Math.max(2,m).toFixed(1)+'%"></i></span><span>'+m.toFixed(0)+'% · '+a.length+'×</span></div>'}).join(''):'<p class="sub">Shows up once you have a few weeks with two or more workouts.</p>')+'</section>';
+  if(k==='bw')dow=''}
+ h+=dow;
+ const pl=A.list.slice().reverse().slice(0,12);
+ h+='<section class="pcard"><h2>Recent PRs</h2>'+(pl.length?'<ul class="prs">'+pl.map(p=>'<li><span>'+esc(short(p.date))+'</span><span>'+esc(p.t)+'</span></li>').join('')+'</ul>':'<p class="sub">PRs show up once you beat a previous workout.</p>')+'</section>';
+ h+='<p class="fn">Estimated 1RM uses the Epley formula: weight × (1 + reps ÷ 30). Estimated 5-rep max works that backward from your best estimated 1RM. Volume is weight × reps for deadlift, press and face pulls.</p>';
+ v.innerHTML=h;
+ chart($('#f1'),pts,k==='vol',unit);
+ if(weeks.length&&$('#f2'))chart($('#f2'),weeks.map(w=>({t:pd(w.key).getTime(),y:w.b.v,xl:short(w.key),lab:k==='vol'?fmtN(w.b.v)+' lb':x.type==='bw'?w.b.v+' reps':'Est. 1RM '+r0(w.b.v)+' lb',sub:'Week of '+short(w.key)+' · best on '+DOW[pd(w.b.d).getDay()]})),true,unit);
+}
+$('#v-progress').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;if(b.dataset.pk)P.k=b.dataset.pk;else if(b.dataset.rg)P.range=b.dataset.rg;else return;renderProgress()});
+
+renderToday();renderHistory();renderProgress();renderSettings();
 
 // cloud sync
 (async()=>{const sync=$('#sync');const to=setTimeout(()=>{sync.textContent='Saving on this device only for now.'},10000);
@@ -230,7 +355,7 @@ renderToday();renderHistory();renderSettings();
     if(st){S=Object.assign({},DEF,st);ls.set('pttp.settings',S)}
     sync.textContent='Synced to your Claude account · '+sessions.length+' workout'+(sessions.length===1?'':'s')+' saved';
     if(!draft||!draft.ex.some(e=>e.sets.some(s=>s.done)))draft=null;
-    renderToday();renderHistory();renderSettings()}
+    renderToday();renderHistory();renderProgress();renderSettings()}
   },()=>{clearTimeout(to);sync.textContent='Saving on this device only (sync unavailable).'})
  }catch(e){clearTimeout(to);sync.textContent='Saving on this device only.'}})();
 }
