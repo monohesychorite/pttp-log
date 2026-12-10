@@ -204,18 +204,20 @@ document.querySelector('nav').addEventListener('click',ev=>{const b=ev.target.cl
 // rest timer
 let endAt=0,total=0,tick=null,ac=null,beeped=false,lock=null;
 function unlockAudio(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}}
-function setSession(t){try{if(navigator.audioSession)navigator.audioSession.type=t}catch(e){}}
-function beep(){if(!ac)return;setSession('playback');try{if(ac.state==='suspended')ac.resume()}catch(e){}
- try{for(let i=0;i<6;i++){const t=i*.5+(i>2?.4:0);[0,.18].forEach(d=>{const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=d?1320:990;o.connect(g);g.connect(ac.destination);const s=ac.currentTime+.05+t+d;g.gain.setValueAtTime(.001,s);g.gain.exponentialRampToValueAtTime(.6,s+.02);g.gain.exponentialRampToValueAtTime(.001,s+.16);o.start(s);o.stop(s+.18)})}}catch(e){}
- setTimeout(()=>setSession('auto'),4000);try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}}
-function startTimer(sec,label){total=sec;endAt=Date.now()+sec*1000;beeped=false;$('#tLab').textContent=label;$('#timer').classList.add('on');$('#timer').classList.remove('done');clearInterval(tick);tick=setInterval(upd,250);upd();
+let nodes=[];
+function cancelSound(){for(const n of nodes){try{n.stop()}catch(e){}}nodes=[]}
+function tones(t0){for(let i=0;i<6;i++){const t=i*.5+(i>2?.4:0);[0,.18].forEach(d=>{const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=d?1320:990;o.connect(g);g.connect(ac.destination);const s=t0+t+d;g.gain.setValueAtTime(.001,s);g.gain.exponentialRampToValueAtTime(.6,s+.02);g.gain.exponentialRampToValueAtTime(.001,s+.16);o.start(s);o.stop(s+.18);nodes.push(o)})}}
+// Called from a tap: keeps the audio engine awake with an inaudible tone and books the alarm on its own clock.
+function armSound(sec){unlockAudio();cancelSound();if(!ac)return;try{const o=ac.createOscillator(),g=ac.createGain();g.gain.value=.0001;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+sec+5);nodes.push(o);tones(ac.currentTime+sec)}catch(e){}}
+function beep(){unlockAudio();if(!ac)return;cancelSound();try{tones(ac.currentTime+.05)}catch(e){}}
+function startTimer(sec,label){armSound(sec);total=sec;endAt=Date.now()+sec*1000;beeped=false;$('#tLab').textContent=label;$('#timer').classList.add('on');$('#timer').classList.remove('done');clearInterval(tick);tick=setInterval(upd,250);upd();
  try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>lock=l).catch(()=>{})}catch(e){}}
-function stopTimer(){clearInterval(tick);$('#timer').classList.remove('on','done');try{lock&&lock.release()}catch(e){}lock=null}
+function stopTimer(){cancelSound();clearInterval(tick);$('#timer').classList.remove('on','done');try{lock&&lock.release()}catch(e){}lock=null}
 function upd(){const left=Math.ceil((endAt-Date.now())/1000);const a=Math.abs(left);
  $('#tTime').textContent=(left<0?'+':'')+Math.floor(a/60)+':'+String(a%60).padStart(2,'0');
  $('#tBar').style.width=Math.min(100,100*(1-Math.max(0,left)/total))+'%';
- if(left<=0&&!beeped){beeped=true;$('#timer').classList.add('done');$('#tLab').textContent='Rest over. Go.';beep()}}
-$('#tAdd').addEventListener('click',()=>{endAt=Math.max(endAt,Date.now())+30000;total+=30;beeped=false;$('#timer').classList.remove('done');upd()});
+ if(left<=0&&!beeped){beeped=true;$('#timer').classList.add('done');$('#tLab').textContent='Rest over. Go.';try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}}}
+$('#tAdd').addEventListener('click',()=>{endAt=Math.max(endAt,Date.now())+30000;total+=30;armSound((endAt-Date.now())/1000);beeped=false;$('#timer').classList.remove('done');upd()});
 $('#tSkip').addEventListener('click',stopTimer);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&tick)upd()});
 
