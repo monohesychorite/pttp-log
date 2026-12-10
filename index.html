@@ -179,7 +179,7 @@ const FIELDS=[['Working weights (first workout only)'],['tbdl','Trap bar deadlif
  ['Rest timers (seconds)'],['rest_tbdl','Trap bar deadlift'],['rest_ohp','Overhead press'],['rest_chin','Chin-ups'],['rest_fp','Face pulls'],['rest_hlr','Hanging leg raises']];
 function renderSettings(){let h='',open=false;
  for(const f of FIELDS){if(f.length===1){if(open)h+='</div>';h+='<div class="set"><h2>'+esc(f[0])+'</h2>';open=true}else h+='<label>'+esc(f[1])+'<input data-k="'+f[0]+'" inputmode="decimal" value="'+esc(S[f[0]])+'"></label>'}
- $('#v-settings').innerHTML=h+'</div><div class="set"><h2>Backup</h2><p class="last">Saves every workout and setting to a file. Restoring adds the file\'s workouts back in.</p><div style="display:flex;gap:8px;flex-wrap:wrap;padding:6px 0 12px"><button class="ghost" id="exp">Export backup</button><label class="ghost" style="display:inline-flex;align-items:center;border-top:1px solid var(--line);padding:10px 14px">Restore from file<input type="file" id="imp" accept=".json,application/json" hidden></label></div><p class="last" id="bkMsg"></p></div><button class="ghost" id="reset">Restore defaults</button><p class="note">After your first saved workout, each lift starts from the weight you used last time.</p>'}
+ $('#v-settings').innerHTML=h+'</div><div class="set"><h2>Backup</h2><p class="last">Saves every workout and setting to a file. Restoring adds the file\'s workouts back in.</p><div style="display:flex;gap:8px;flex-wrap:wrap;padding:6px 0 12px"><button class="ghost" id="exp">Export backup</button><label class="ghost" style="display:inline-flex;align-items:center;border-top:1px solid var(--line);padding:10px 14px">Restore from file<input type="file" id="imp" accept=".json,application/json" hidden></label></div><p class="last" id="bkMsg"></p></div><button class="ghost" id="tsnd">Test alarm sound</button> <button class="ghost" id="reset">Restore defaults</button><p class="note">After your first saved workout, each lift starts from the weight you used last time.</p>'}
 $('#v-settings').addEventListener('click',ev=>{if(ev.target.id!=='exp')return;
  const blob=new Blob([JSON.stringify({app:'pttp',v:1,settings:S,sessions},null,1)],{type:'application/json'});
  try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='pttp-backup-'+today()+'.json';document.body.appendChild(a);a.click();a.remove();$('#bkMsg').textContent='Backup file created ('+sessions.length+' workouts). On iPhone, save it to Files.'}catch(e){$('#bkMsg').textContent='Could not create the file here.'}});
@@ -192,6 +192,7 @@ $('#v-settings').addEventListener('change',async ev=>{if(ev.target.id!=='imp')re
   draft=null;renderToday();renderHistory();renderSettings();$('#bkMsg').textContent='Restored '+add.length+' workout'+(add.length===1?'':'s')+'.'}
  catch(e){$('#bkMsg').textContent='That file isn\'t a backup from this app.'}});
 $('#v-settings').addEventListener('change',ev=>{const k=ev.target.dataset.k;if(!k)return;const v=parseFloat(ev.target.value);if(!(v>=0))return;S[k]=v;saveSettings()});
+$('#v-settings').addEventListener('click',ev=>{if(ev.target.id==='tsnd'){unlockAudio();beep()}});
 $('#v-settings').addEventListener('click',ev=>{if(ev.target.id==='reset'){S=Object.assign({},DEF);saveSettings();renderSettings()}});
 async function saveSettings(){ls.set('pttp.settings',S);
  if(draft&&!draft.ex.some(e=>e.sets.some(s=>s.done))){for(const e of draft.ex)if(e.top!=null&&!last(e.k)){e.top=S[e.k];e.sets[0].w=e.top}for(const e of draft.ex)if(e.top!=null)e.sets[1].w=backoff(e.top);saveDraft()}
@@ -203,7 +204,10 @@ document.querySelector('nav').addEventListener('click',ev=>{const b=ev.target.cl
 // rest timer
 let endAt=0,total=0,tick=null,ac=null,beeped=false,lock=null;
 function unlockAudio(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}}
-function beep(){if(!ac)return;try{[0,.35,.7].forEach(t=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;o.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(.001,ac.currentTime+t);g.gain.exponentialRampToValueAtTime(.4,ac.currentTime+t+.02);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+t+.25);o.start(ac.currentTime+t);o.stop(ac.currentTime+t+.3)})}catch(e){}try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}}
+function setSession(t){try{if(navigator.audioSession)navigator.audioSession.type=t}catch(e){}}
+function beep(){if(!ac)return;setSession('playback');try{if(ac.state==='suspended')ac.resume()}catch(e){}
+ try{for(let i=0;i<6;i++){const t=i*.5+(i>2?.4:0);[0,.18].forEach(d=>{const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=d?1320:990;o.connect(g);g.connect(ac.destination);const s=ac.currentTime+.05+t+d;g.gain.setValueAtTime(.001,s);g.gain.exponentialRampToValueAtTime(.6,s+.02);g.gain.exponentialRampToValueAtTime(.001,s+.16);o.start(s);o.stop(s+.18)})}}catch(e){}
+ setTimeout(()=>setSession('auto'),4000);try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}}
 function startTimer(sec,label){total=sec;endAt=Date.now()+sec*1000;beeped=false;$('#tLab').textContent=label;$('#timer').classList.add('on');$('#timer').classList.remove('done');clearInterval(tick);tick=setInterval(upd,250);upd();
  try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>lock=l).catch(()=>{})}catch(e){}}
 function stopTimer(){clearInterval(tick);$('#timer').classList.remove('on','done');try{lock&&lock.release()}catch(e){}lock=null}
